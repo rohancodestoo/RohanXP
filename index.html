@@ -24,13 +24,13 @@
   <link rel="preload" as="image" href="assets/icons/boot screen.jpg">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=9">
 
   <!-- GSAP & Draggable -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/Draggable.min.js"></script>
 
-  <script defer src="script.js?v=5"></script>
+  <script defer src="script.js?v=9"></script>
 </head>
 
 <body>
@@ -323,10 +323,8 @@
       </div>
 
       <!-- Window: Media Player -->
-      <div class="xp-window" id="window-mediaplayer"
-        style="display: none; z-index: 10; background-color: #000; border-color: #00138c;">
-        <div class="title-bar"
-          style="background: linear-gradient(to bottom, #001f60 0%, #0036a5 50%, #001f60 100%); border-color: #001f60;">
+      <div class="xp-window wmp-window" id="window-mediaplayer" style="display: none; z-index: 10;">
+        <div class="title-bar wmp-title-bar">
           <div class="title-bar-text">
             <img src="assets/icons/Windows Media Player 10.png" class="title-icon" alt="Media Player">
             Windows Media Player
@@ -337,57 +335,93 @@
             <button aria-label="Close" class="close-btn"></button>
           </div>
         </div>
-        <div class="window-body wmp-body"
-          style="padding: 0; background: #000; display: flex; flex-direction: column; border: none; overflow: hidden; margin: 0;">
+        <div class="wmp-task-strip">
+          <div class="wmp-tabs">
+            <span class="wmp-tab active">Now Playing</span>
+            <span class="wmp-tab">Library</span>
+            <span class="wmp-tab">Skin</span>
+          </div>
+          <div class="wmp-now-playing-badge" id="wmp-now-playing-title">Reshimgathi</div>
+        </div>
+        <div class="window-body wmp-body">
 
-          <div class="wmp-content" style="display: flex; flex: 1; overflow: hidden;">
-            <div class="wmp-video-container"
-              style="flex: 1; display: flex; align-items: center; justify-content: center; background: #000; position: relative;">
-              <video id="wmp-video" src="" playsinline style="width: 100%; height: 100%; object-fit: contain;"></video>
+          <div class="wmp-content">
+            <div class="wmp-video-container">
+              <video id="wmp-video" src="" playsinline></video>
             </div>
-            <div class="wmp-playlist"
-              style="width: 200px; background: #1a1a1a; color: white; border-left: 1px solid #333; display: flex; flex-direction: column;">
-              <div style="background: #333; padding: 5px; font-weight: bold; font-size: 11px;">Now Playing List - my
-                edits</div>
-              <ul id="wmp-playlist-items"
-                style="list-style: none; padding: 0; margin: 0; font-size: 11px; overflow-y: auto; flex: 1;">
+            <div class="wmp-playlist">
+              <div class="wmp-playlist-header">
+                <span>Now Playing List</span>
+                <span class="wmp-playlist-count">8 edits</span>
+              </div>
+              <ul id="wmp-playlist-items">
                 <li class="wmp-item active"
-                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1793989551/main.mp4"
-                  style="padding: 5px 10px; cursor: pointer; border-bottom: 1px solid #333;">Reshimgathi</li>
-                <li class="wmp-item" data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788344061/Arcane.mp4"
-                  style="padding: 5px 10px; cursor: pointer; border-bottom: 1px solid #333;">Arcane</li>
-                <li class="wmp-item" data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788343636/f1.mp4"
-                  style="padding: 5px 10px; cursor: pointer; border-bottom: 1px solid #333;">f1</li>
-                <li class="wmp-item" data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788344062/GHOST.mp4"
-                  style="padding: 5px 10px; cursor: pointer; border-bottom: 1px solid #333;">GHOST</li>
+                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1793989551/main.mp4">
+                  <span class="wmp-track-num">01</span>
+                  <span class="wmp-track-name">Reshimgathi</span>
+                </li>
                 <li class="wmp-item"
-                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788343620/Darling_I.mp4"
-                  style="padding: 5px 10px; cursor: pointer; border-bottom: 1px solid #333;">Darling</li>
-                <li class="wmp-item" data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788344286/11K.mp4"
-                  style="padding: 5px 10px; cursor: pointer; border-bottom: 1px solid #333;">11K</li>
+                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788344061/Arcane.mp4">
+                  <span class="wmp-track-num">02</span>
+                  <span class="wmp-track-name">Arcane</span>
+                </li>
                 <li class="wmp-item"
-                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788344378/JANICE_STFU.mp4"
-                  style="padding: 5px 10px; cursor: pointer; border-bottom: 1px solid #333;">ICEMAN</li>
-                <li class="wmp-item" data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788344371/Dracula.mp4"
-                  style="padding: 5px 10px; cursor: pointer; border-bottom: 1px solid #333;">Dracula</li>
+                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788343636/f1.mp4">
+                  <span class="wmp-track-num">03</span>
+                  <span class="wmp-track-name">f1</span>
+                </li>
+                <li class="wmp-item"
+                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788344062/GHOST.mp4">
+                  <span class="wmp-track-num">04</span>
+                  <span class="wmp-track-name">GHOST</span>
+                </li>
+                <li class="wmp-item"
+                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788343620/Darling_I.mp4">
+                  <span class="wmp-track-num">05</span>
+                  <span class="wmp-track-name">Darling</span>
+                </li>
+                <li class="wmp-item"
+                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788344286/11K.mp4">
+                  <span class="wmp-track-num">06</span>
+                  <span class="wmp-track-name">11K</span>
+                </li>
+                <li class="wmp-item"
+                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788344378/JANICE_STFU.mp4">
+                  <span class="wmp-track-num">07</span>
+                  <span class="wmp-track-name">ICEMAN</span>
+                </li>
+                <li class="wmp-item"
+                  data-src="https://res.cloudinary.com/jyvlxwbg/video/upload/v1788344371/Dracula.mp4">
+                  <span class="wmp-track-num">08</span>
+                  <span class="wmp-track-name">Dracula</span>
+                </li>
               </ul>
             </div>
           </div>
 
-          <div class="wmp-controls"
-            style="height: 60px; background: linear-gradient(to bottom, #111, #333); border-top: 2px solid #555; display: flex; align-items: center; padding: 0 15px; gap: 15px;">
-            <button id="wmp-play-btn"
-              style="width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, #5a7edc, #1941a5); border: 2px solid #aaa; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px;">▶</button>
-            <div class="wmp-timeline" style="flex: 1; display: flex; flex-direction: column; gap: 5px;">
-              <input type="range" id="wmp-seek" value="0" min="0" max="100" style="width: 100%;">
-              <div style="display: flex; justify-content: space-between; color: #ccc; font-size: 10px;">
+          <div class="wmp-controls">
+            <div class="wmp-seek-row">
+              <input type="range" id="wmp-seek" value="0" min="0" max="100" step="0.1" aria-label="Seek">
+              <div class="wmp-time-lcd">
                 <span id="wmp-current-time">00:00</span>
+                <span class="wmp-time-sep">/</span>
                 <span id="wmp-duration">00:00</span>
               </div>
             </div>
-            <div class="wmp-volume" style="display: flex; align-items: center; gap: 5px; color: #ccc; font-size: 14px;">
-              <span>🔊</span>
-              <input type="range" id="wmp-volume" value="1" min="0" max="1" step="0.05" style="width: 60px;">
+            <div class="wmp-deck-row">
+              <div class="wmp-transport">
+                <button id="wmp-prev-btn" class="wmp-mini-btn" type="button" title="Previous" aria-label="Previous">⏮</button>
+                <button id="wmp-stop-btn" class="wmp-mini-btn" type="button" title="Stop" aria-label="Stop">■</button>
+                <button id="wmp-play-btn" class="wmp-play-orb" type="button" title="Play/Pause" aria-label="Play or Pause">▶</button>
+                <button id="wmp-next-btn" class="wmp-mini-btn" type="button" title="Next" aria-label="Next">⏭</button>
+              </div>
+              <div class="wmp-right-controls">
+                <div class="wmp-volume">
+                  <button id="wmp-mute-btn" class="wmp-mute-btn" type="button" title="Mute/Unmute" aria-label="Mute or Unmute">🔊</button>
+                  <input type="range" id="wmp-volume" value="1" min="0" max="1" step="0.05" aria-label="Volume">
+                </div>
+                <button id="wmp-fullscreen-btn" class="wmp-mini-btn wmp-fs-btn" type="button" title="Fullscreen (F)" aria-label="Toggle Fullscreen">⛶</button>
+              </div>
             </div>
           </div>
 

@@ -248,7 +248,21 @@ document.addEventListener('DOMContentLoaded', () => {
     
     if (win.id === 'window-mediaplayer') {
       const playBtn = win.querySelector('#wmp-play-btn');
-      if (playBtn) playBtn.textContent = '▶';
+      if (playBtn) {
+        playBtn.textContent = '▶';
+        playBtn.classList.remove('is-playing');
+      }
+      if (win.classList.contains('wmp-pseudo-fullscreen')) {
+        win.classList.remove('wmp-pseudo-fullscreen');
+        document.body.classList.remove('wmp-pseudo-fs');
+      }
+      const wmpBodyEl = win.querySelector('.wmp-body');
+      if (wmpBodyEl) wmpBodyEl.classList.remove('wmp-controls-hidden');
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl && win.contains(fsEl)) {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      }
     }
 
     gsap.to(win, { 
@@ -1040,12 +1054,20 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // --- Windows Media Player Logic ---
+  const wmpWindow = document.getElementById('window-mediaplayer');
+  const wmpBody = wmpWindow ? wmpWindow.querySelector('.wmp-body') : null;
   const wmpVideo = document.getElementById('wmp-video');
   const wmpPlayBtn = document.getElementById('wmp-play-btn');
+  const wmpStopBtn = document.getElementById('wmp-stop-btn');
+  const wmpPrevBtn = document.getElementById('wmp-prev-btn');
+  const wmpNextBtn = document.getElementById('wmp-next-btn');
+  const wmpMuteBtn = document.getElementById('wmp-mute-btn');
+  const wmpFullscreenBtn = document.getElementById('wmp-fullscreen-btn');
   const wmpSeek = document.getElementById('wmp-seek');
   const wmpCurrentTime = document.getElementById('wmp-current-time');
   const wmpDuration = document.getElementById('wmp-duration');
-  const wmpPlaylistItems = document.querySelectorAll('.wmp-item');
+  const wmpNowPlayingTitle = document.getElementById('wmp-now-playing-title');
+  const wmpPlaylistItems = Array.from(document.querySelectorAll('.wmp-item'));
 
   if (wmpVideo) {
     // Format time helpers
@@ -1055,21 +1077,265 @@ document.addEventListener('DOMContentLoaded', () => {
       return `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
     };
 
-    // Play/Pause
-    wmpPlayBtn.addEventListener('click', () => {
+    const setPlayState = (isPlaying) => {
+      if (!wmpPlayBtn) return;
+      wmpPlayBtn.textContent = isPlaying ? '⏸' : '▶';
+      wmpPlayBtn.classList.toggle('is-playing', isPlaying);
+    };
+
+    const updateSeekProgress = (pct) => {
+      if (wmpSeek) {
+        const clamped = Math.max(0, Math.min(100, pct || 0));
+        wmpSeek.value = clamped;
+        wmpSeek.style.setProperty('--seek-progress', `${clamped}%`);
+      }
+    };
+
+    const updateVolumeVisual = (vol, muted) => {
+      const wmpVolumeEl = document.getElementById('wmp-volume');
+      const effectiveVol = muted ? 0 : vol;
+      if (wmpVolumeEl) {
+        wmpVolumeEl.style.setProperty('--vol-progress', `${effectiveVol * 100}%`);
+      }
+      if (wmpMuteBtn) {
+        wmpMuteBtn.textContent = muted || effectiveVol === 0 ? '🔇' : effectiveVol < 0.5 ? '🔉' : '🔊';
+      }
+    };
+
+    const loadTrack = (index, autoplay = true) => {
+      if (!wmpPlaylistItems.length) return;
+      const safeIndex = (index + wmpPlaylistItems.length) % wmpPlaylistItems.length;
+      const item = wmpPlaylistItems[safeIndex];
+      wmpPlaylistItems.forEach(i => i.classList.remove('active'));
+      item.classList.add('active');
+
+      const trackNameEl = item.querySelector('.wmp-track-name');
+      const trackName = trackNameEl ? trackNameEl.textContent.trim() : item.textContent.trim();
+      if (wmpNowPlayingTitle) wmpNowPlayingTitle.textContent = trackName;
+
+      const src = item.getAttribute('data-src');
+      if (src) {
+        wmpVideo.src = src;
+        updateSeekProgress(0);
+        wmpCurrentTime.textContent = '00:00';
+        wmpDuration.textContent = '00:00';
+        if (autoplay) {
+          wmpVideo.play().then(() => setPlayState(true)).catch(() => setPlayState(false));
+        } else {
+          setPlayState(false);
+        }
+      }
+    };
+
+    const togglePlayPause = () => {
       if (wmpVideo.paused) {
-        wmpVideo.play();
-        wmpPlayBtn.textContent = '⏸';
+        wmpVideo.play().then(() => setPlayState(true)).catch(() => setPlayState(false));
       } else {
         wmpVideo.pause();
-        wmpPlayBtn.textContent = '▶';
+        setPlayState(false);
       }
+    };
+
+    const isWmpFullscreen = () => {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      return Boolean(
+        (fsEl && wmpWindow && wmpWindow.contains(fsEl)) ||
+        (wmpWindow && wmpWindow.classList.contains('wmp-pseudo-fullscreen'))
+      );
+    };
+
+    let fsHideTimer = null;
+    let isSeekingOrAdjusting = false;
+
+    const clearFsHideTimer = () => {
+      if (fsHideTimer) {
+        clearTimeout(fsHideTimer);
+        fsHideTimer = null;
+      }
+    };
+
+    const showWmpControls = () => {
+      if (wmpBody) wmpBody.classList.remove('wmp-controls-hidden');
+    };
+
+    const scheduleFsControlsHide = () => {
+      clearFsHideTimer();
+      if (!isWmpFullscreen()) {
+        showWmpControls();
+        return;
+      }
+      fsHideTimer = setTimeout(() => {
+        if (isWmpFullscreen() && !isSeekingOrAdjusting && wmpBody) {
+          wmpBody.classList.add('wmp-controls-hidden');
+        }
+      }, 3000);
+    };
+
+    const handleFullscreenActivity = () => {
+      if (!isWmpFullscreen()) return;
+      showWmpControls();
+      scheduleFsControlsHide();
+    };
+
+    const syncFullscreenState = () => {
+      const active = isWmpFullscreen();
+      if (wmpFullscreenBtn) {
+        wmpFullscreenBtn.textContent = active ? '✕' : '⛶';
+        wmpFullscreenBtn.title = active ? 'Exit Fullscreen (Esc)' : 'Fullscreen (F)';
+        wmpFullscreenBtn.setAttribute('aria-label', active ? 'Exit Fullscreen' : 'Toggle Fullscreen');
+      }
+      if (active) {
+        showWmpControls();
+        scheduleFsControlsHide();
+      } else {
+        clearFsHideTimer();
+        showWmpControls();
+        document.body.classList.remove('wmp-pseudo-fs');
+      }
+    };
+
+    const enterPseudoFullscreen = () => {
+      if (!wmpWindow) return;
+      wmpWindow.classList.add('wmp-pseudo-fullscreen');
+      document.body.classList.add('wmp-pseudo-fs');
+      syncFullscreenState();
+    };
+
+    const exitPseudoFullscreen = () => {
+      if (wmpWindow) wmpWindow.classList.remove('wmp-pseudo-fullscreen');
+      document.body.classList.remove('wmp-pseudo-fs');
+      syncFullscreenState();
+    };
+
+    const toggleWmpFullscreen = () => {
+      if (isWmpFullscreen()) {
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+        exitPseudoFullscreen();
+        return;
+      }
+
+      if (wmpBody && wmpBody.requestFullscreen) {
+        wmpBody.requestFullscreen()
+          .then(() => syncFullscreenState())
+          .catch(() => {
+            if (typeof wmpVideo.webkitEnterFullscreen === 'function') {
+              wmpVideo.webkitEnterFullscreen();
+            } else {
+              enterPseudoFullscreen();
+            }
+          });
+      } else if (wmpBody && wmpBody.webkitRequestFullscreen) {
+        wmpBody.webkitRequestFullscreen();
+        syncFullscreenState();
+      } else if (typeof wmpVideo.webkitEnterFullscreen === 'function') {
+        wmpVideo.webkitEnterFullscreen();
+      } else {
+        enterPseudoFullscreen();
+      }
+    };
+
+    if (wmpPlayBtn) wmpPlayBtn.addEventListener('click', togglePlayPause);
+    if (wmpFullscreenBtn) wmpFullscreenBtn.addEventListener('click', toggleWmpFullscreen);
+
+    if (wmpBody) {
+      ['mousemove', 'mousedown', 'touchstart', 'pointermove'].forEach(evt => {
+        wmpBody.addEventListener(evt, handleFullscreenActivity, { passive: true });
+      });
+    }
+
+    const wmpControlsEl = wmpWindow ? wmpWindow.querySelector('.wmp-controls') : null;
+    if (wmpControlsEl) {
+      wmpControlsEl.addEventListener('pointerdown', () => {
+        isSeekingOrAdjusting = true;
+        handleFullscreenActivity();
+      });
+      wmpControlsEl.addEventListener('input', handleFullscreenActivity);
+    }
+    window.addEventListener('pointerup', () => {
+      if (isSeekingOrAdjusting) {
+        isSeekingOrAdjusting = false;
+        handleFullscreenActivity();
+      }
+    });
+
+    // Single click toggles play/pause; double click toggles fullscreen
+    let videoClickTimer = null;
+    wmpVideo.addEventListener('click', () => {
+      handleFullscreenActivity();
+      if (videoClickTimer) {
+        clearTimeout(videoClickTimer);
+        videoClickTimer = null;
+        return;
+      }
+      videoClickTimer = setTimeout(() => {
+        videoClickTimer = null;
+        togglePlayPause();
+      }, 200);
+    });
+    wmpVideo.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      if (videoClickTimer) {
+        clearTimeout(videoClickTimer);
+        videoClickTimer = null;
+      }
+      toggleWmpFullscreen();
+    });
+
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenState);
+    document.addEventListener('keydown', (e) => {
+      if (!wmpWindow || wmpWindow.style.display === 'none') return;
+      handleFullscreenActivity();
+      if (e.key === 'Escape' && wmpWindow.classList.contains('wmp-pseudo-fullscreen')) {
+        exitPseudoFullscreen();
+      } else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+        if (parseInt(wmpWindow.style.zIndex || '0', 10) === highestZIndex) {
+          toggleWmpFullscreen();
+        }
+      }
+    });
+
+    wmpVideo.addEventListener('play', () => setPlayState(true));
+    wmpVideo.addEventListener('pause', () => setPlayState(false));
+
+    if (wmpStopBtn) {
+      wmpStopBtn.addEventListener('click', () => {
+        wmpVideo.pause();
+        wmpVideo.currentTime = 0;
+        updateSeekProgress(0);
+        wmpCurrentTime.textContent = '00:00';
+        setPlayState(false);
+      });
+    }
+
+    if (wmpPrevBtn) {
+      wmpPrevBtn.addEventListener('click', () => {
+        const currentIdx = wmpPlaylistItems.findIndex(i => i.classList.contains('active'));
+        loadTrack(currentIdx - 1, true);
+      });
+    }
+
+    if (wmpNextBtn) {
+      wmpNextBtn.addEventListener('click', () => {
+        const currentIdx = wmpPlaylistItems.findIndex(i => i.classList.contains('active'));
+        loadTrack(currentIdx + 1, true);
+      });
+    }
+
+    wmpVideo.addEventListener('ended', () => {
+      const currentIdx = wmpPlaylistItems.findIndex(i => i.classList.contains('active'));
+      loadTrack(currentIdx + 1, true);
     });
 
     // Update timeline
     wmpVideo.addEventListener('timeupdate', () => {
-      if (!isNaN(wmpVideo.duration)) {
-        wmpSeek.value = (wmpVideo.currentTime / wmpVideo.duration) * 100;
+      if (!isNaN(wmpVideo.duration) && wmpVideo.duration > 0) {
+        updateSeekProgress((wmpVideo.currentTime / wmpVideo.duration) * 100);
         wmpCurrentTime.textContent = formatTime(wmpVideo.currentTime);
       }
     });
@@ -1080,39 +1346,50 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Seek
     wmpSeek.addEventListener('input', () => {
-      if (!isNaN(wmpVideo.duration)) {
-        wmpVideo.currentTime = (wmpSeek.value / 100) * wmpVideo.duration;
+      const pct = parseFloat(wmpSeek.value) || 0;
+      updateSeekProgress(pct);
+      if (!isNaN(wmpVideo.duration) && wmpVideo.duration > 0) {
+        wmpVideo.currentTime = (pct / 100) * wmpVideo.duration;
       }
     });
 
-    // Volume
+    // Volume & Mute
     const wmpVolume = document.getElementById('wmp-volume');
+    let lastNonZeroVolume = 1;
     if (wmpVolume) {
-      wmpVideo.volume = wmpVolume.value;
+      wmpVideo.volume = parseFloat(wmpVolume.value);
+      updateVolumeVisual(wmpVideo.volume, wmpVideo.muted);
       wmpVolume.addEventListener('input', () => {
-        wmpVideo.volume = wmpVolume.value;
+        const val = parseFloat(wmpVolume.value);
+        wmpVideo.volume = val;
+        wmpVideo.muted = val === 0;
+        if (val > 0) lastNonZeroVolume = val;
+        updateVolumeVisual(val, wmpVideo.muted);
+      });
+    }
+
+    if (wmpMuteBtn) {
+      wmpMuteBtn.addEventListener('click', () => {
+        wmpVideo.muted = !wmpVideo.muted;
+        if (!wmpVideo.muted && wmpVideo.volume === 0) {
+          wmpVideo.volume = lastNonZeroVolume || 1;
+          if (wmpVolume) wmpVolume.value = wmpVideo.volume;
+        }
+        updateVolumeVisual(wmpVideo.volume, wmpVideo.muted);
       });
     }
 
     // Playlist click
-    wmpPlaylistItems.forEach(item => {
+    wmpPlaylistItems.forEach((item, index) => {
       item.addEventListener('click', () => {
-        wmpPlaylistItems.forEach(i => i.classList.remove('active'));
-        item.classList.add('active');
-        
-        const src = item.getAttribute('data-src');
-        if (src) {
-          wmpVideo.src = src;
-          wmpVideo.play().catch(e => console.log('Autoplay blocked:', e));
-          wmpPlayBtn.textContent = '⏸';
-        }
+        loadTrack(index, true);
       });
     });
-    
+
     // Load first item automatically if available
-    const firstActive = document.querySelector('.wmp-item.active');
-    if (firstActive && firstActive.getAttribute('data-src')) {
-      wmpVideo.src = firstActive.getAttribute('data-src');
+    const firstActiveIndex = wmpPlaylistItems.findIndex(i => i.classList.contains('active'));
+    if (firstActiveIndex >= 0) {
+      loadTrack(firstActiveIndex, false);
     }
   }
 
