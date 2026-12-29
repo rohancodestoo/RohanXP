@@ -170,6 +170,33 @@ document.addEventListener('DOMContentLoaded', () => {
     updateTaskbarFocus(win.id);
   }
 
+  // Compute target window coordinates inside desktop bounds
+  function getTargetWindowPosition(win) {
+    const desktopWidth = desktopEnv.clientWidth || window.innerWidth;
+    const desktopHeight = desktopEnv.clientHeight || (window.innerHeight - (window.innerWidth <= 768 ? 34 : 30));
+    const winWidth = Math.min(win.offsetWidth || 400, desktopWidth);
+    const winHeight = Math.min(win.offsetHeight || 300, desktopHeight);
+
+    if (window.innerWidth <= 768) {
+      return {
+        left: Math.max(4, Math.round((desktopWidth - winWidth) / 2)),
+        top: Math.max(4, Math.round((desktopHeight - winHeight) / 2))
+      };
+    }
+
+    const openCount = Array.from(windows).filter(
+      w => w !== win && w.style.display !== 'none' && !w.classList.contains('xp-dialog')
+    ).length;
+    const cascade = ((openCount % 5) - 2) * 20;
+    const maxLeft = Math.max(10, desktopWidth - winWidth - 10);
+    const maxTop = Math.max(10, desktopHeight - winHeight - 10);
+
+    return {
+      left: Math.min(maxLeft, Math.max(10, Math.round((desktopWidth - winWidth) / 2 + cascade))),
+      top: Math.min(maxTop, Math.max(10, Math.round((desktopHeight - winHeight) / 2 + cascade)))
+    };
+  }
+
   // Open Window
   function openWindow(windowId, triggerEl) {
     const win = document.getElementById(windowId);
@@ -184,11 +211,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     
     if (win.style.display === 'none') {
+      win.classList.remove('minimized');
+      gsap.set(win, { x: 0, y: 0 });
       win.style.display = 'flex';
       bringToFront(win);
+
+      const targetPos = getTargetWindowPosition(win);
       
       // Animation origin (either icon or center)
-      let origin = { x: window.innerWidth / 2 - 200, y: window.innerHeight / 2 - 150 };
+      let origin = { x: targetPos.left, y: targetPos.top };
       if (triggerEl) {
         const rect = triggerEl.getBoundingClientRect();
         origin = { x: rect.left, y: rect.top };
@@ -196,7 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
       
       gsap.fromTo(win, 
         { opacity: 0, scale: 0.5, left: origin.x, top: origin.y },
-        { opacity: 1, scale: 1, left: window.innerWidth / 2 - 200, top: 100, duration: 0.3, ease: "back.out(1.2)" }
+        { opacity: 1, scale: 1, left: targetPos.left, top: targetPos.top, duration: 0.3, ease: "back.out(1.2)" }
       );
       
       createTaskbarTab(windowId);
@@ -283,11 +314,15 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   
   // Start Menu Items
-  startItems.forEach(item => {
+  document.querySelectorAll('.start-item').forEach(item => {
     item.addEventListener('click', (e) => {
-      e.preventDefault();
       const windowId = item.getAttribute('data-window');
-      if (windowId) openWindow(windowId, startBtn);
+      if (windowId) {
+        e.preventDefault();
+        openWindow(windowId, startBtn);
+      } else if (item.getAttribute('href') === '#') {
+        e.preventDefault();
+      }
     });
   });
 
@@ -408,9 +443,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --- GSAP Draggable ---
-  // --- GSAP Draggable ---
+  const windowDraggables = [];
   document.querySelectorAll(".xp-window").forEach(win => {
-    Draggable.create(win, {
+    if (win.id === 'link-dialog') return;
+    const [d] = Draggable.create(win, {
       bounds: ".desktop",
       handle: win.querySelector(".title-bar"),
       edgeResistance: 0.65,
@@ -419,6 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
         bringToFront(this.target);
       }
     });
+    if (d) windowDraggables.push(d);
   });
 
   // Make desktop icons draggable
@@ -442,12 +479,43 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  function clampOpenWindows() {
+    const desktopWidth = desktopEnv.clientWidth || window.innerWidth;
+    const desktopHeight = desktopEnv.clientHeight || (window.innerHeight - (window.innerWidth <= 768 ? 34 : 30));
+
+    windows.forEach(win => {
+      if (win.style.display === 'none' || win.classList.contains('maximized')) return;
+      if (window.innerWidth <= 768) {
+        gsap.set(win, { x: 0, y: 0 });
+        const targetPos = getTargetWindowPosition(win);
+        win.style.left = `${targetPos.left}px`;
+        win.style.top = `${targetPos.top}px`;
+      } else {
+        const rect = win.getBoundingClientRect();
+        const maxLeft = Math.max(8, desktopWidth - win.offsetWidth - 8);
+        const maxTop = Math.max(8, desktopHeight - win.offsetHeight - 8);
+        if (rect.right > desktopWidth || rect.bottom > desktopHeight || rect.left < 0 || rect.top < 0) {
+          gsap.set(win, { x: 0, y: 0 });
+          win.style.left = `${Math.min(maxLeft, Math.max(8, rect.left))}px`;
+          win.style.top = `${Math.min(maxTop, Math.max(8, rect.top))}px`;
+        }
+      }
+    });
+  }
+
   function updateDraggables() {
     if (window.innerWidth <= 768) {
       iconDraggables.forEach(d => d.disable());
+      windowDraggables.forEach(d => d.disable());
     } else {
       iconDraggables.forEach(d => d.enable());
+      windowDraggables.forEach(d => {
+        if (!d.target.classList.contains('maximized')) {
+          d.enable();
+        }
+      });
     }
+    clampOpenWindows();
   }
   window.addEventListener('resize', updateDraggables);
   updateDraggables();
@@ -566,18 +634,26 @@ document.addEventListener('DOMContentLoaded', () => {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     });
     
+    function getCanvasPoint(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left) * (canvas.width / rect.width),
+        y: (clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
     // Drawing handlers
     canvas.addEventListener('mousedown', (e) => {
       isDrawing = true;
-      const rect = canvas.getBoundingClientRect();
+      const pt = getCanvasPoint(e.clientX, e.clientY);
       ctx.beginPath();
-      ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+      ctx.moveTo(pt.x, pt.y);
     });
     
     canvas.addEventListener('mousemove', (e) => {
       if (isDrawing) {
-        const rect = canvas.getBoundingClientRect();
-        ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+        const pt = getCanvasPoint(e.clientX, e.clientY);
+        ctx.lineTo(pt.x, pt.y);
         ctx.stroke();
       }
     });
@@ -592,18 +668,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // Touch event handlers for mobile devices
     canvas.addEventListener('touchstart', (e) => {
       isDrawing = true;
-      const rect = canvas.getBoundingClientRect();
       const touch = e.touches[0];
+      const pt = getCanvasPoint(touch.clientX, touch.clientY);
       ctx.beginPath();
-      ctx.moveTo(touch.clientX - rect.left, touch.clientY - rect.top);
+      ctx.moveTo(pt.x, pt.y);
       e.preventDefault();
     }, { passive: false });
     
     canvas.addEventListener('touchmove', (e) => {
       if (isDrawing) {
-        const rect = canvas.getBoundingClientRect();
         const touch = e.touches[0];
-        ctx.lineTo(touch.clientX - rect.left, touch.clientY - rect.top);
+        const pt = getCanvasPoint(touch.clientX, touch.clientY);
+        ctx.lineTo(pt.x, pt.y);
         ctx.stroke();
         e.preventDefault();
       }
@@ -1127,12 +1203,18 @@ document.addEventListener('DOMContentLoaded', () => {
     linkText.textContent = `Are you sure you want to open ${name ? `'${name}'` : 'this link'}?`;
     btnConfirm.textContent = name ? `Visit ${name}` : 'Visit Link';
     
+    gsap.set(linkDialog, { x: 0, y: 0 });
     linkOverlay.style.display = 'block';
     linkDialog.style.display = 'flex';
+
+    const dialogWidth = linkDialog.offsetWidth || 350;
+    const dialogHeight = linkDialog.offsetHeight || 160;
+    const targetLeft = Math.max(8, Math.round((window.innerWidth - dialogWidth) / 2));
+    const targetTop = Math.max(8, Math.round((window.innerHeight - dialogHeight) / 2));
     
     // Position dialog in center
     gsap.fromTo(linkDialog, 
-      { opacity: 0, scale: 0.9, top: window.innerHeight / 2 - 100, left: window.innerWidth / 2 - 175 },
+      { opacity: 0, scale: 0.9, top: targetTop, left: targetLeft },
       { opacity: 1, scale: 1, duration: 0.2 }
     );
   }
@@ -1182,28 +1264,49 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Make dialog draggable
   if (linkDialog) {
-    Draggable.create(linkDialog, {
+    const [linkDraggable] = Draggable.create(linkDialog, {
       bounds: "body",
       handle: ".title-bar",
       edgeResistance: 0.65
     });
+    if (linkDraggable) {
+      windowDraggables.push(linkDraggable);
+      if (window.innerWidth <= 768) linkDraggable.disable();
+    }
   }
 
   // --- Custom Zoom for Desktop Icons ---
   let iconScale = 1;
 
   function updateIconZoom() {
+    const isMobile = window.innerWidth <= 768;
+    const baseWidth = isMobile ? 82 : 76;
+    const baseImg = isMobile ? 48 : 36;
+    const baseFont = isMobile ? 12 : 11;
+
     const icons = document.querySelectorAll('.desktop-icon');
     icons.forEach(icon => {
-      icon.style.width = `${70 * iconScale}px`;
+      if (iconScale === 1) {
+        icon.style.width = '';
+        const img = icon.querySelector('img');
+        if (img) {
+          img.style.width = '';
+          img.style.height = '';
+        }
+        const span = icon.querySelector('span');
+        if (span) span.style.fontSize = '';
+        return;
+      }
+
+      icon.style.width = `${baseWidth * iconScale}px`;
       const img = icon.querySelector('img');
       if (img) {
-        img.style.width = `${32 * iconScale}px`;
-        img.style.height = `${32 * iconScale}px`;
+        img.style.width = `${baseImg * iconScale}px`;
+        img.style.height = `${baseImg * iconScale}px`;
       }
       const span = icon.querySelector('span');
       if (span) {
-        span.style.fontSize = `${11 * iconScale}px`;
+        span.style.fontSize = `${baseFont * iconScale}px`;
       }
     });
   }

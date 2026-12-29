@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Rohan's Portfolio - Windows XP</title>
   <meta name="description" content="A nostalgic Windows XP-themed interactive resume and portfolio.">
   <link rel="icon" type="image/png" href="assets/icons/windows-xp.png">
@@ -24,13 +24,13 @@
   <link rel="preload" as="image" href="assets/icons/boot screen.jpg">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 
   <!-- GSAP & Draggable -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/Draggable.min.js"></script>
 
-  <script defer src="script.js?v=4"></script>
+  <script defer src="script.js?v=5"></script>
 </head>
 
 <body>
@@ -183,7 +183,7 @@
     <div id="windows-container">
 
       <!-- Window: Resume -->
-      <div class="xp-window" id="window-resume" style="display: none; width: 800px; height: 600px;">
+      <div class="xp-window" id="window-resume" style="display: none;">
         <div class="title-bar">
           <div class="title-bar-text">
             <img src="assets/icons/XPS document.png" class="title-icon">
@@ -208,9 +208,8 @@
             <button class="nav-btn" id="resume-nav-print" type="button"><img src="assets/icons/Printer.png">
               Print</button>
             <div class="nav-divider"></div>
-            <button class="nav-btn" id="resume-nav-contact"
-              onclick="window.openWindow ? window.openWindow('window-contact', this) : null"><img
-                src="assets/icons/Search for people.png"> Contact Me</button>
+            <button class="nav-btn" id="resume-nav-contact" type="button"><img
+            src="assets/icons/Search for people.png"> Contact Me</button>
           </div>
         </div>
         <div class="window-body"
@@ -227,7 +226,7 @@
       </div>
 
       <!-- Window: About -->
-      <div class="xp-window" id="window-about" style="display: none; width: 750px; height: 550px;">
+      <div class="xp-window" id="window-about" style="display: none;">
         <div class="title-bar">
           <div class="title-bar-text">
             <img src="assets/icons/My Computer.png" class="title-icon">
@@ -325,7 +324,7 @@
 
       <!-- Window: Media Player -->
       <div class="xp-window" id="window-mediaplayer"
-        style="display: none; width: 640px; height: 480px; z-index: 10; background-color: #000; border-color: #00138c;">
+        style="display: none; z-index: 10; background-color: #000; border-color: #00138c;">
         <div class="title-bar"
           style="background: linear-gradient(to bottom, #001f60 0%, #0036a5 50%, #001f60 100%); border-color: #001f60;">
           <div class="title-bar-text">
@@ -344,7 +343,7 @@
           <div class="wmp-content" style="display: flex; flex: 1; overflow: hidden;">
             <div class="wmp-video-container"
               style="flex: 1; display: flex; align-items: center; justify-content: center; background: #000; position: relative;">
-              <video id="wmp-video" src="" style="width: 100%; height: 100%; object-fit: contain;"></video>
+              <video id="wmp-video" src="" playsinline style="width: 100%; height: 100%; object-fit: contain;"></video>
             </div>
             <div class="wmp-playlist"
               style="width: 200px; background: #1a1a1a; color: white; border-left: 1px solid #333; display: flex; flex-direction: column;">
@@ -396,7 +395,7 @@
       </div>
 
       <!-- Window: Projects -->
-      <div class="xp-window" id="window-projects" style="display: none; width: 700px; height: 500px;">
+      <div class="xp-window" id="window-projects" style="display: none;">
         <div class="title-bar">
           <div class="title-bar-text">
             <img src="assets/icons/Folder Closed.png" class="title-icon">
@@ -520,7 +519,7 @@
         </div>
       </div>
       <!-- Window: Notepad -->
-      <div class="xp-window" id="window-notepad" style="display: none; width: 500px; z-index: 10;">
+      <div class="xp-window" id="window-notepad" style="display: none; z-index: 10;">
         <div class="title-bar">
           <div class="title-bar-text">
             <img src="assets/icons/Notepad.png" class="title-icon" alt="Notepad">
@@ -543,7 +542,7 @@
       </div>
 
       <!-- Window: Paint -->
-      <div class="xp-window" id="window-paint" style="display: none; width: 600px; z-index: 10;">
+      <div class="xp-window" id="window-paint" style="display: none; z-index: 10;">
         <div class="title-bar">
           <div class="title-bar-text">
             <img src="assets/icons/Paint.png" class="title-icon" alt="Paint">
@@ -577,7 +576,7 @@
       </div>
 
       <!-- Window: Search -->
-      <div class="xp-window" id="window-search" style="display: none; width: 450px; z-index: 10;">
+      <div class="xp-window" id="window-search" style="display: none; z-index: 10;">
         <div class="title-bar">
           <div class="title-bar-text">
             <img src="assets/icons/Search.png" class="title-icon" alt="Search">
@@ -606,7 +605,7 @@
       </div>
 
       <!-- Window: Minesweeper -->
-      <div class="xp-window" id="window-minesweeper" style="display: none; width: auto; z-index: 10;">
+      <div class="xp-window" id="window-minesweeper" style="display: none; z-index: 10;">
         <div class="title-bar">
           <div class="title-bar-text">
             <img src="assets/icons/Minesweeper.png" class="title-icon" alt="Minesweeper">
@@ -634,7 +633,7 @@
       </div>
 
       <!-- Window: Display Properties -->
-      <div class="xp-window" id="window-display-properties" style="display: none; width: 420px; z-index: 10;">
+      <div class="xp-window" id="window-display-properties" style="display: none; z-index: 10;">
         <div class="title-bar">
           <div class="title-bar-text">
             Display Properties
@@ -679,7 +678,7 @@
       </div>
 
       <!-- Window: Run Dialog -->
-      <div class="xp-window xp-dialog" id="window-run" style="display: none; width: 380px;">
+      <div class="xp-window xp-dialog" id="window-run" style="display: none;">
         <div class="title-bar">
           <div class="title-bar-text">
             <img src="assets/icons/Run.png" class="title-icon" alt="Run">
@@ -774,9 +773,9 @@
         </div>
         <div class="separator"></div>
         <a href="#" class="start-item all-programs">
-          <div class="item-text" style="text-align: center; width: 100%;">
+          <div class="item-text all-programs-text">
             <strong>All Programs</strong>
-            <span style="color: #333;">▶</span>
+            <span class="all-programs-arrow">▶</span>
           </div>
         </a>
       </div>
@@ -926,7 +925,7 @@
   <div class="xp-dialog-overlay" id="link-dialog-overlay" style="display: none;"></div>
 
   <!-- Link Dialog -->
-  <div class="xp-window xp-dialog" id="link-dialog" style="display: none; width: 350px;">
+  <div class="xp-window xp-dialog" id="link-dialog" style="display: none;">
     <div class="title-bar">
       <div class="title-bar-text">Open Link</div>
       <div class="title-bar-controls">
