@@ -24,13 +24,13 @@
   <link rel="preload" as="image" href="assets/icons/boot screen.jpg">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 
   <!-- GSAP & Draggable -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/Draggable.min.js"></script>
 
-  <script defer src="script.js?v=9"></script>
+  <script defer src="script.js?v=10"></script>
 </head>
 
 <body>
@@ -416,9 +416,10 @@
                 <button id="wmp-next-btn" class="wmp-mini-btn" type="button" title="Next" aria-label="Next">⏭</button>
               </div>
               <div class="wmp-right-controls">
-                <div class="wmp-volume">
-                  <button id="wmp-mute-btn" class="wmp-mute-btn" type="button" title="Mute/Unmute" aria-label="Mute or Unmute">🔊</button>
-                  <input type="range" id="wmp-volume" value="1" min="0" max="1" step="0.05" aria-label="Volume">
+                <div class="wmp-volume" id="wmp-volume-wrap">
+                  <div class="wmp-volume-tooltip" id="wmp-volume-tooltip">35%</div>
+                  <button id="wmp-mute-btn" class="wmp-mute-btn" type="button" aria-label="Mute or Unmute">🔉</button>
+                  <input type="range" id="wmp-volume" value="0.35" min="0" max="1" step="0.05" aria-label="Volume">
                 </div>
                 <button id="wmp-fullscreen-btn" class="wmp-mini-btn wmp-fs-btn" type="button" title="Fullscreen (F)" aria-label="Toggle Fullscreen">⛶</button>
               </div>

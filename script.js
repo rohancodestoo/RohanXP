@@ -1091,14 +1091,31 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
+    const wmpVolumeWrap = document.getElementById('wmp-volume-wrap');
+    const wmpVolumeTooltip = document.getElementById('wmp-volume-tooltip');
+    let volumeTooltipTimer = null;
+
+    const showVolumeTooltipTemp = () => {
+      if (!wmpVolumeWrap) return;
+      wmpVolumeWrap.classList.add('show-tooltip');
+      if (volumeTooltipTimer) clearTimeout(volumeTooltipTimer);
+      volumeTooltipTimer = setTimeout(() => {
+        wmpVolumeWrap.classList.remove('show-tooltip');
+      }, 1200);
+    };
+
     const updateVolumeVisual = (vol, muted) => {
       const wmpVolumeEl = document.getElementById('wmp-volume');
       const effectiveVol = muted ? 0 : vol;
+      const pct = Math.round(effectiveVol * 100);
       if (wmpVolumeEl) {
-        wmpVolumeEl.style.setProperty('--vol-progress', `${effectiveVol * 100}%`);
+        wmpVolumeEl.style.setProperty('--vol-progress', `${pct}%`);
       }
       if (wmpMuteBtn) {
         wmpMuteBtn.textContent = muted || effectiveVol === 0 ? '🔇' : effectiveVol < 0.5 ? '🔉' : '🔊';
+      }
+      if (wmpVolumeTooltip) {
+        wmpVolumeTooltip.textContent = muted ? '0% (Muted)' : `${pct}%`;
       }
     };
 
@@ -1353,29 +1370,51 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
-    // Volume & Mute
+    // Volume & Mute (default 35%)
     const wmpVolume = document.getElementById('wmp-volume');
-    let lastNonZeroVolume = 1;
+    let lastNonZeroVolume = 0.35;
+
+    const applyVolume = (rawVal) => {
+      const clamped = Math.max(0, Math.min(1, Math.round(rawVal * 20) / 20));
+      wmpVideo.volume = clamped;
+      wmpVideo.muted = clamped === 0;
+      if (clamped > 0) lastNonZeroVolume = clamped;
+      if (wmpVolume) wmpVolume.value = clamped;
+      updateVolumeVisual(clamped, wmpVideo.muted);
+    };
+
     if (wmpVolume) {
-      wmpVideo.volume = parseFloat(wmpVolume.value);
-      updateVolumeVisual(wmpVideo.volume, wmpVideo.muted);
+      const initialVol = Number.isFinite(parseFloat(wmpVolume.value)) ? parseFloat(wmpVolume.value) : 0.35;
+      applyVolume(initialVol);
       wmpVolume.addEventListener('input', () => {
-        const val = parseFloat(wmpVolume.value);
-        wmpVideo.volume = val;
-        wmpVideo.muted = val === 0;
-        if (val > 0) lastNonZeroVolume = val;
-        updateVolumeVisual(val, wmpVideo.muted);
+        applyVolume(parseFloat(wmpVolume.value));
+        showVolumeTooltipTemp();
       });
+    } else {
+      wmpVideo.volume = 0.35;
+    }
+
+    if (wmpVolumeWrap) {
+      wmpVolumeWrap.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const baseVol = wmpVideo.muted ? 0 : wmpVideo.volume;
+        const step = e.deltaY < 0 ? 0.05 : -0.05;
+        applyVolume(baseVol + step);
+        showVolumeTooltipTemp();
+        handleFullscreenActivity();
+      }, { passive: false });
     }
 
     if (wmpMuteBtn) {
       wmpMuteBtn.addEventListener('click', () => {
         wmpVideo.muted = !wmpVideo.muted;
         if (!wmpVideo.muted && wmpVideo.volume === 0) {
-          wmpVideo.volume = lastNonZeroVolume || 1;
+          wmpVideo.volume = lastNonZeroVolume || 0.35;
           if (wmpVolume) wmpVolume.value = wmpVideo.volume;
         }
         updateVolumeVisual(wmpVideo.volume, wmpVideo.muted);
+        showVolumeTooltipTemp();
       });
     }
 
