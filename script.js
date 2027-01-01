@@ -163,12 +163,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- Window Management ---
   
-  // Bring to front
+  // Bring to front & update active/inactive title bars
+  function updateActiveTitleBars(activeWin) {
+    document.querySelectorAll('.xp-window').forEach(w => {
+      if (w === activeWin) {
+        w.classList.add('is-active');
+        w.classList.remove('is-inactive');
+      } else {
+        w.classList.remove('is-active');
+        w.classList.add('is-inactive');
+      }
+    });
+  }
+
+  function focusTopVisibleWindow() {
+    let topWin = null;
+    let topZ = -1;
+    document.querySelectorAll('.xp-window').forEach(w => {
+      if (w.style.display !== 'none' && !w.classList.contains('minimized')) {
+        const z = parseInt(w.style.zIndex || '0', 10);
+        if (z >= topZ) { topZ = z; topWin = w; }
+      }
+    });
+    updateActiveTitleBars(topWin);
+    updateTaskbarFocus(topWin ? topWin.id : null);
+  }
+
   function bringToFront(win) {
     highestZIndex++;
     win.style.zIndex = highestZIndex;
+    updateActiveTitleBars(win);
     updateTaskbarFocus(win.id);
+    if (window.onXpWindowChange) window.onXpWindowChange();
   }
+  window.bringWindowToFront = bringToFront;
 
   // Compute target window coordinates inside desktop bounds
   function getTargetWindowPosition(win) {
@@ -271,6 +299,8 @@ document.addEventListener('DOMContentLoaded', () => {
         win.style.display = 'none'; 
         win.classList.remove('minimized');
         removeTaskbarTab(win.id);
+        focusTopVisibleWindow();
+        if (window.onXpWindowChange) window.onXpWindowChange();
       } 
     });
   }
@@ -286,7 +316,8 @@ document.addEventListener('DOMContentLoaded', () => {
       onComplete: () => { 
         win.style.display = 'none'; 
         win.classList.add('minimized');
-        updateTaskbarFocus(null);
+        focusTopVisibleWindow();
+        if (window.onXpWindowChange) window.onXpWindowChange();
       } 
     });
   }
@@ -416,11 +447,23 @@ document.addEventListener('DOMContentLoaded', () => {
     
     const win = document.getElementById(windowId);
     const title = win.querySelector('.title-bar-text').textContent.trim();
+    const titleIcon = win.querySelector('.title-bar-text .title-icon');
     
     const tab = document.createElement('div');
     tab.className = 'taskbar-tab active';
     tab.id = `tab-${windowId}`;
-    tab.textContent = title;
+    tab.title = title;
+    if (titleIcon && titleIcon.getAttribute('src')) {
+      const iconImg = document.createElement('img');
+      iconImg.src = titleIcon.getAttribute('src');
+      iconImg.className = 'taskbar-tab-icon';
+      iconImg.alt = '';
+      tab.appendChild(iconImg);
+    }
+    const labelSpan = document.createElement('span');
+    labelSpan.className = 'taskbar-tab-label';
+    labelSpan.textContent = title;
+    tab.appendChild(labelSpan);
     
     tab.addEventListener('click', () => {
       if (win.style.display === 'none' || win.style.opacity == 0 || win.classList.contains('minimized')) {
@@ -1814,15 +1857,31 @@ document.addEventListener('DOMContentLoaded', () => {
       'wmp': 'window-mediaplayer',
       'wmplayer': 'window-mediaplayer',
       'search': 'window-search',
-      'display': 'window-display-properties'
+      'display': 'window-display-properties',
+      'desk.cpl': 'window-display-properties',
+      'cmd': 'window-cmd',
+      'command': 'window-cmd',
+      'taskmgr': 'window-taskmgr',
+      'datetime': 'window-datetime',
+      'timedate.cpl': 'window-datetime'
     };
+
+    if (cmd === 'bsod') {
+      closeWindow(runWin);
+      runInput.value = '';
+      if (window.triggerBsod) window.triggerBsod();
+      return;
+    }
 
     if (commandMap[cmd]) {
       closeWindow(runWin);
       openWindow(commandMap[cmd], null);
       runInput.value = '';
-    } else {
-      alert(`Windows cannot find '${cmd}'. Make sure you typed the name correctly, and then try again.`);
+    } else if (window.xpDialog) {
+      window.xpDialog.error(
+        `Windows cannot find '${cmd}'. Make sure you typed the name correctly, and then try again. To search for a file, click the Start button, and then click Search.`,
+        cmd
+      );
     }
   }
 
